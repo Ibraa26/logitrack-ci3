@@ -4,8 +4,6 @@
     $list_riwayat     = $riwayat ?? ($stok_opname ?? []);
 ?>
 
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h4 class="fw-bold mb-0">Stok Opname & Penyesuaian Stok</h4>
@@ -30,7 +28,6 @@
     </div>
 <?php endif; ?>
 
-<!-- Bar Pencarian -->
 <div class="lt-card p-3 mb-3">
     <div class="row">
         <div class="col-md-5">
@@ -42,7 +39,6 @@
     </div>
 </div>
 
-<!-- Tabel Riwayat Stok Opname -->
 <div class="lt-card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small" id="tabelOpname">
@@ -106,7 +102,6 @@
                             <td class="text-end">
                                 <?php if ($id_opname > 0): ?>
                                     <a href="<?= base_url('dokumen/berita_acara/' . $id_opname); ?>"
-                                       target="_blank"
                                        class="btn btn-sm btn-outline-danger"
                                        title="Cetak Berita Acara">
                                         <i class="bi bi-file-earmark-medical"></i>
@@ -131,28 +126,33 @@
             </div>
             <div class="modal-body">
                 <div class="row g-3">
-                    <div class="col-md-6">
+                    <div class="col-6">
                         <label class="form-label small fw-semibold">Kode Opname</label>
                         <input type="text" name="kode_opname" class="form-control form-control-sm fw-bold bg-light" value="<?= htmlspecialchars($kode_opname_baru); ?>" readonly>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-6">
                         <label class="form-label small fw-semibold">Tanggal Opname</label>
                         <input type="date" name="tanggal_opname" class="form-control form-control-sm" value="<?= date('Y-m-d'); ?>" required>
                     </div>
 
-                    <!-- Scan QR / Input Kode SKU -->
+                    <!-- Scan QR / Input SKU (Live + Foto HP Android) -->
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Scan QR / Input Kode SKU Cepat</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-light"><i class="bi bi-qr-code-scan text-danger"></i></span>
-                            <input type="text" id="skuScanOpname" class="form-control text-uppercase" placeholder="Scan / ketik BRG-0001 lalu tekan Enter">
+                            <input type="text" id="skuScanOpname" class="form-control text-uppercase" placeholder="BRG-0001">
                             <button type="button" class="btn btn-dark" id="btnCariSkuOpname">Pilih</button>
-                            <button type="button" class="btn btn-outline-danger" id="btnToggleCamOpname">
-                                <i class="bi bi-camera-video me-1"></i> Kamera
+                            <button type="button" class="btn btn-outline-danger" id="btnToggleCamOpname" title="Kamera Live (HTTPS/Localhost)">
+                                <i class="bi bi-camera-video"></i>
                             </button>
+                            <label class="btn btn-danger mb-0" title="Foto Label QR pakai Kamera HP">
+                                <i class="bi bi-camera-fill"></i> Foto QR
+                                <input type="file" id="fileQrOpname" accept="image/*" capture="environment" hidden>
+                            </label>
                         </div>
                         <div id="statusScanOpname" class="form-text text-secondary" style="font-size: 0.74rem;"></div>
                         <div id="qrReaderOpname" class="mt-2 rounded overflow-hidden border" style="display: none;"></div>
+                        <div id="qrFileReaderOpname" style="display: none;"></div>
                     </div>
 
                     <div class="col-12">
@@ -169,11 +169,11 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-6">
                         <label class="form-label small fw-semibold">Stok Sistem Saat Ini</label>
                         <input type="text" id="infoStokSistem" class="form-control form-control-sm bg-light" value="0" readonly>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-6">
                         <label class="form-label small fw-semibold">Stok Fisik Hasil Hitung</label>
                         <input type="number" name="stok_fisik" id="inputStokFisik" class="form-control form-control-sm" min="0" placeholder="0" required>
                     </div>
@@ -185,7 +185,7 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold">Alasan Penyesuaian</label>
-                        <input type="text" name="alasan" class="form-control form-control-sm" placeholder="Contoh: Barang rusak saat bongkar muat / selisih hitung rak" required>
+                        <input type="text" name="alasan" class="form-control form-control-sm" placeholder="Contoh: Barang rusak / selisih hitung rak" required>
                     </div>
                 </div>
             </div>
@@ -218,6 +218,7 @@
         const skuInput        = document.getElementById('skuScanOpname');
         const btnCariSku      = document.getElementById('btnCariSkuOpname');
         const btnToggleCam    = document.getElementById('btnToggleCamOpname');
+        const fileQrInput     = document.getElementById('fileQrOpname');
         const readerContainer = document.getElementById('qrReaderOpname');
         const statusScan      = document.getElementById('statusScanOpname');
         const modalEl         = document.getElementById('modalStokOpname');
@@ -252,19 +253,8 @@
         let html5QrCode = null;
         let camAktif    = false;
 
-        function ekstrakKodeSku(rawText) {
-            if (!rawText) return '';
-            const trimmed = rawText.trim();
-            try {
-                const url = new URL(trimmed);
-                const cariParam = url.searchParams.get('cari');
-                if (cariParam) return cariParam.trim().toUpperCase();
-            } catch (e) {}
-            return trimmed.toUpperCase();
-        }
-
         function pilihBarangByKode(rawCode) {
-            const kode = ekstrakKodeSku(rawCode);
+            const kode = window.LogiTrackQR ? window.LogiTrackQR.ekstrakKode(rawCode) : rawCode.trim().toUpperCase();
             if (!kode) return false;
 
             for (let i = 0; i < selectBarang.options.length; i++) {
@@ -294,55 +284,68 @@
             }
             camAktif = false;
             readerContainer.style.display = 'none';
-            if (btnToggleCam) {
-                btnToggleCam.innerHTML = '<i class="bi bi-camera-video me-1"></i> Kamera';
-            }
+            if (btnToggleCam) btnToggleCam.innerHTML = '<i class="bi bi-camera-video"></i>';
         }
 
         async function toggleKamera() {
-            if (camAktif) {
-                await stopKamera();
-                return;
-            }
+            if (camAktif) { await stopKamera(); return; }
             if (typeof Html5Qrcode === 'undefined') {
                 statusScan.className = 'form-text text-danger';
-                statusScan.textContent = 'Library scanner kamera tidak dapat dimuat.';
+                statusScan.textContent = 'Gunakan tombol Foto QR atau ketik kode SKU manual.';
                 return;
             }
             readerContainer.style.display = 'block';
-            if (!html5QrCode) {
-                html5QrCode = new Html5Qrcode('qrReaderOpname');
-            }
+            if (!html5QrCode) html5QrCode = new Html5Qrcode('qrReaderOpname');
             try {
                 await html5QrCode.start(
                     { facingMode: 'environment' },
                     { fps: 10, qrbox: { width: 200, height: 200 } },
                     async (decodedText) => {
-                        skuInput.value = ekstrakKodeSku(decodedText);
-                        pilihBarangByKode(decodedText);
+                        const kode = window.LogiTrackQR.ekstrakKode(decodedText);
+                        skuInput.value = kode;
+                        pilihBarangByKode(kode);
                         await stopKamera();
                     },
                     () => {}
                 );
                 camAktif = true;
-                btnToggleCam.innerHTML = '<i class="bi bi-stop-circle me-1"></i> Stop';
+                btnToggleCam.innerHTML = '<i class="bi bi-stop-circle"></i>';
                 statusScan.className = 'form-text text-secondary';
-                statusScan.textContent = 'Arahkan kamera ke label QR SKU barang...';
+                statusScan.textContent = 'Arahkan kamera ke label QR SKU...';
             } catch (err) {
                 readerContainer.style.display = 'none';
-                statusScan.className = 'form-text text-danger';
-                statusScan.textContent = 'Kamera tidak tersedia atau izin kamera ditolak.';
+                statusScan.className = 'form-text text-warning fw-semibold';
+                statusScan.textContent = 'Kamera live diblokir browser HTTP. Klik tombol "Foto QR" di sebelahnya.';
             }
+        }
+
+        if (fileQrInput) {
+            fileQrInput.addEventListener('change', function () {
+                const file = this.files[0];
+                if (!file) return;
+                statusScan.className = 'form-text text-secondary';
+                statusScan.textContent = 'Membaca QR dari foto...';
+                window.LogiTrackQR.scanDariFile(
+                    file,
+                    'qrFileReaderOpname',
+                    (kode) => {
+                        skuInput.value = kode;
+                        pilihBarangByKode(kode);
+                    },
+                    (errMsg) => {
+                        statusScan.className = 'form-text text-danger fw-semibold';
+                        statusScan.textContent = errMsg;
+                    }
+                );
+                this.value = '';
+            });
         }
 
         if (selectBarang) selectBarang.addEventListener('change', updatePreviewOpname);
         if (inputFisik)   inputFisik.addEventListener('input', updatePreviewOpname);
         if (skuInput) {
             skuInput.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    pilihBarangByKode(this.value);
-                }
+                if (e.key === 'Enter') { e.preventDefault(); pilihBarangByKode(this.value); }
             });
         }
         if (btnCariSku)   btnCariSku.addEventListener('click', () => pilihBarangByKode(skuInput.value));
