@@ -14,15 +14,12 @@ class Barang_keluar extends CI_Controller {
 
     public function index()
     {
-        $role = $this->session->userdata('role');
-
         $data = [
-            'title'          => 'Barang Keluar',
-            'active_menu'    => 'barang_keluar',
-            'can_delete'     => in_array($role, ['admin', 'manager']),
-            'transaksi'      => $this->M_barang_keluar->get_all(),
-            'barang'         => $this->M_barang->get_all(),
-            'kode_transaksi' => $this->M_barang_keluar->generate_kode()
+            'title'         => 'Barang Keluar',
+            'active_menu'   => 'barang_keluar',
+            'kode_otomatis' => $this->M_barang_keluar->generate_kode(),
+            'barang'        => $this->M_barang->get_all(),
+            'riwayat'       => $this->M_barang_keluar->get_all()
         ];
 
         $this->load->view('templates/header', $data);
@@ -31,35 +28,37 @@ class Barang_keluar extends CI_Controller {
         $this->load->view('templates/footer');
     }
 
-    public function tambah()
+    public function simpan()
     {
-        $id_barang      = (int)$this->input->post('id_barang', TRUE);
-        $jumlah         = (int)$this->input->post('jumlah', TRUE);
-        $tujuan         = trim($this->input->post('tujuan', TRUE));
-        $tanggal_keluar = $this->input->post('tanggal_keluar', TRUE);
-        $kode_trx       = strtoupper(trim($this->input->post('kode_transaksi', TRUE)));
+        $id_barang        = (int)$this->input->post('id_barang', TRUE);
+        $jumlah           = (int)$this->input->post('jumlah', TRUE);
+        $tanggal_keluar   = $this->input->post('tanggal_keluar', TRUE) ?: date('Y-m-d');
+        $tujuan           = trim($this->input->post('tujuan', TRUE));
+        $keterangan       = trim($this->input->post('keterangan', TRUE));
+        $kode_transaksi   = trim($this->input->post('kode_transaksi', TRUE));
 
-        if (!$id_barang || $jumlah <= 0 || $tujuan === '' || empty($tanggal_keluar)) {
-            $this->session->set_flashdata('error', 'Barang, tujuan pengambilan, tanggal, dan jumlah keluar minimal 1 wajib diisi.');
+        if (!$id_barang || $jumlah < 1 || $tujuan === '') {
+            $this->session->set_flashdata('error', 'Pilih barang, isi tujuan/penerima, dan masukkan jumlah keluar minimal 1.');
             redirect('barang_keluar');
         }
 
-        if ($kode_trx === '') {
-            $kode_trx = $this->M_barang_keluar->generate_kode();
-        }
-
-        $data = [
-            'kode_transaksi' => $kode_trx,
+        $data_trx = [
+            'kode_transaksi' => $kode_transaksi !== '' ? strtoupper($kode_transaksi) : $this->M_barang_keluar->generate_kode(),
             'id_barang'      => $id_barang,
             'jumlah'         => $jumlah,
-            'tujuan'         => $tujuan,
             'tanggal_keluar' => $tanggal_keluar,
-            'keterangan'     => trim($this->input->post('keterangan', TRUE)),
-            'id_user'        => (int)$this->session->userdata('id_user')
+            'tujuan'         => $tujuan,
+            'keterangan'     => $keterangan !== '' ? $keterangan : NULL,
+            'id_user'        => (int)$this->session->userdata('id_user') ?: NULL
         ];
 
-        $hasil = $this->M_barang_keluar->simpan_transaksi($data);
-        $this->session->set_flashdata($hasil['status'] ? 'success' : 'error', $hasil['message']);
+        $res = $this->M_barang_keluar->simpan_keluar($data_trx);
+        if ($res['ok']) {
+            $this->session->set_flashdata('success', $res['msg']);
+        } else {
+            $this->session->set_flashdata('error', $res['msg']);
+        }
+
         redirect('barang_keluar');
     }
 
@@ -69,8 +68,12 @@ class Barang_keluar extends CI_Controller {
             redirect('barang_keluar');
         }
 
-        $hasil = $this->M_barang_keluar->hapus_transaksi((int)$id);
-        $this->session->set_flashdata($hasil['status'] ? 'success' : 'error', $hasil['message']);
+        if ($this->M_barang_keluar->hapus_keluar((int)$id)) {
+            $this->session->set_flashdata('success', 'Transaksi barang keluar dihapus dan stok telah dikembalikan.');
+        } else {
+            $this->session->set_flashdata('error', 'Transaksi tidak ditemukan atau gagal dihapus.');
+        }
+
         redirect('barang_keluar');
     }
 }

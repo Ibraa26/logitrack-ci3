@@ -9,7 +9,8 @@ class M_barang extends CI_Model {
                         ->from('barang')
                         ->join('kategori', 'kategori.id_kategori = barang.id_kategori', 'left')
                         ->join('supplier', 'supplier.id_supplier = barang.id_supplier', 'left')
-                        ->order_by('barang.id_barang', 'DESC')
+                        ->order_by('barang.kode_barang', 'ASC')
+                        ->order_by('barang.id_barang', 'ASC')
                         ->get()
                         ->result_array();
     }
@@ -30,9 +31,30 @@ class M_barang extends CI_Model {
         return $this->db->count_all_results('barang') === 0;
     }
 
-    public function insert($data)
+    public function insert($data, $petugas_id = null)
     {
-        return $this->db->insert('barang', $data);
+        $this->db->trans_start();
+
+        $this->db->insert('barang', $data);
+        $id_barang_baru = (int)$this->db->insert_id();
+
+        $stok_awal = isset($data['stok']) ? (int)$data['stok'] : 0;
+        if ($id_barang_baru > 0 && $stok_awal > 0) {
+            $this->load->model('M_barang_masuk');
+            $log_masuk = [
+                'kode_transaksi' => $this->M_barang_masuk->generate_kode(),
+                'id_barang'      => $id_barang_baru,
+                'id_supplier'    => !empty($data['id_supplier']) ? (int)$data['id_supplier'] : NULL,
+                'jumlah'         => $stok_awal,
+                'tanggal_masuk'  => date('Y-m-d'),
+                'keterangan'     => 'Stok awal pendaftaran barang baru (' . $data['kode_barang'] . ')',
+                'id_user'        => $petugas_id ? (int)$petugas_id : NULL
+            ];
+            $this->db->insert('barang_masuk', $log_masuk);
+        }
+
+        $this->db->trans_complete();
+        return $this->db->trans_status();
     }
 
     public function update($id, $data)

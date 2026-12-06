@@ -1,3 +1,11 @@
+<?php
+    $query_export = http_build_query([
+        'jenis'     => $jenis,
+        'status'    => $status,
+        'tgl_awal'  => $tgl_awal,
+        'tgl_akhir' => $tgl_akhir
+    ]);
+?>
 <style>
     @media print {
         .lt-topbar, .lt-sidebar, .no-print {
@@ -29,9 +37,14 @@
         <h4 class="fw-bold mb-0">Laporan Stok & Mutasi Barang</h4>
         <small class="text-secondary">Rekapitulasi posisi stok terkini dan riwayat keluar-masuk barang</small>
     </div>
-    <button type="button" onclick="window.print()" class="btn btn-sm btn-red px-3">
-        <i class="bi bi-printer-fill me-1"></i> Cetak / Simpan PDF
-    </button>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="<?= base_url('laporan/export_csv?' . $query_export); ?>" class="btn btn-sm btn-outline-success bg-white px-3">
+            <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Export CSV
+        </a>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-red px-3">
+            <i class="bi bi-printer-fill me-1"></i> Cetak / Simpan PDF
+        </button>
+    </div>
 </div>
 
 <!-- Filter Laporan -->
@@ -98,29 +111,51 @@
         </div>
     </div>
 
+    <?php
+    // Konfigurasi ringkasan berdasarkan jenis laporan
+    $judul_rekap = 'Total Barang';
+    $warna_rekap = 'text-dark';
+    $simbol_rekap = '';
+
+    if ($jenis === 'stok') {
+        $judul_rekap = 'Total Stok per Satuan';
+    } elseif ($jenis === 'masuk') {
+        $judul_rekap = 'Total Barang Masuk Periode Ini';
+        $warna_rekap = 'text-success';
+        $simbol_rekap = '+';
+    } else {
+        $judul_rekap = 'Total Barang Keluar Periode Ini';
+        $warna_rekap = 'text-danger';
+        $simbol_rekap = '-';
+    }
+    ?>
+
     <div class="table-responsive">
         <?php if ($jenis === 'stok'): ?>
-            <!-- TABEL LAPORAN STOK -->
+
+            <!-- LAPORAN POSISI STOK -->
             <table class="table table-bordered table-hover align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
-                        <th style="width: 45px;">No</th>
-                        <th style="width: 115px;">Kode SKU</th>
+                        <th style="width:45px;">No</th>
+                        <th style="width:115px;">Kode SKU</th>
                         <th>Nama Barang</th>
                         <th>Kategori</th>
                         <th>Supplier</th>
-                        <th style="width: 95px;">Rak</th>
-                        <th class="text-end" style="width: 110px;">Stok Fisik</th>
-                        <th class="text-center" style="width: 115px;">Status</th>
+                        <th style="width:95px;">Rak</th>
+                        <th class="text-end" style="width:120px;">Stok Fisik</th>
+                        <th class="text-center" style="width:115px;">Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($hasil)): ?>
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">Tidak ada data barang sesuai filter.</td>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Tidak ada data barang sesuai filter.
+                            </td>
                         </tr>
                     <?php else: ?>
-                        <?php $no = 1; $total_unit = 0; foreach ($hasil as $r): $total_unit += (int)$r['stok']; ?>
+                        <?php $no = 1; foreach ($hasil as $r): ?>
                             <tr>
                                 <td><?= $no++; ?></td>
                                 <td class="fw-bold"><?= htmlspecialchars($r['kode_barang']); ?></td>
@@ -128,7 +163,9 @@
                                 <td><?= htmlspecialchars($r['nama_kategori'] ?? '-'); ?></td>
                                 <td><?= htmlspecialchars($r['nama_supplier'] ?? '-'); ?></td>
                                 <td><?= htmlspecialchars($r['lokasi_rak'] ?: '-'); ?></td>
-                                <td class="text-end fw-semibold"><?= number_format($r['stok']) . ' ' . htmlspecialchars($r['satuan']); ?></td>
+                                <td class="text-end fw-semibold">
+                                    <?= number_format($r['stok']) . ' ' . htmlspecialchars($r['satuan']); ?>
+                                </td>
                                 <td class="text-center">
                                     <?php if ((int)$r['stok'] === 0): ?>
                                         <span class="badge bg-danger">HABIS</span>
@@ -140,94 +177,137 @@
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                        <tr class="table-light fw-bold">
-                            <td colspan="6" class="text-end">Total Akumulasi Unit Stok:</td>
-                            <td class="text-end text-danger"><?= number_format($total_unit); ?> Unit</td>
-                            <td></td>
-                        </tr>
                     <?php endif; ?>
                 </tbody>
             </table>
 
         <?php elseif ($jenis === 'masuk'): ?>
-            <!-- TABEL LAPORAN BARANG MASUK -->
+
+            <!-- LAPORAN BARANG MASUK -->
             <table class="table table-bordered table-hover align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
-                        <th style="width: 45px;">No</th>
-                        <th style="width: 130px;">No. Transaksi</th>
-                        <th style="width: 105px;">Tanggal</th>
+                        <th style="width:45px;">No</th>
+                        <th style="width:130px;">No. Transaksi</th>
+                        <th style="width:105px;">Tanggal</th>
                         <th>Kode & Nama Barang</th>
                         <th>Supplier</th>
-                        <th class="text-end" style="width: 125px;">Jumlah Masuk</th>
+                        <th class="text-end" style="width:135px;">Jumlah Masuk</th>
                         <th>Petugas</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($hasil)): ?>
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">Tidak ada transaksi barang masuk pada periode ini.</td>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                Tidak ada transaksi barang masuk pada periode ini.
+                            </td>
                         </tr>
                     <?php else: ?>
-                        <?php $no = 1; $total_masuk = 0; foreach ($hasil as $r): $total_masuk += (int)$r['jumlah']; ?>
+                        <?php $no = 1; foreach ($hasil as $r): ?>
                             <tr>
                                 <td><?= $no++; ?></td>
                                 <td class="fw-bold"><?= htmlspecialchars($r['kode_transaksi']); ?></td>
                                 <td><?= date('d/m/Y', strtotime($r['tanggal_masuk'])); ?></td>
-                                <td>[<?= htmlspecialchars($r['kode_barang']); ?>] <?= htmlspecialchars($r['nama_barang']); ?></td>
+                                <td>
+                                    [<?= htmlspecialchars($r['kode_barang']); ?>]
+                                    <?= htmlspecialchars($r['nama_barang']); ?>
+                                </td>
                                 <td><?= htmlspecialchars($r['nama_supplier'] ?? '-'); ?></td>
-                                <td class="text-end fw-semibold text-success">+<?= number_format($r['jumlah']) . ' ' . htmlspecialchars($r['satuan']); ?></td>
+                                <td class="text-end fw-semibold text-success">
+                                    +<?= number_format($r['jumlah']) . ' ' . htmlspecialchars($r['satuan']); ?>
+                                </td>
                                 <td><?= htmlspecialchars($r['nama_lengkap'] ?? '-'); ?></td>
                             </tr>
                         <?php endforeach; ?>
-                        <tr class="table-light fw-bold">
-                            <td colspan="5" class="text-end">Total Barang Masuk Periode Ini:</td>
-                            <td class="text-end text-success"><?= number_format($total_masuk); ?> Unit</td>
-                            <td></td>
-                        </tr>
                     <?php endif; ?>
                 </tbody>
             </table>
 
         <?php else: ?>
-            <!-- TABEL LAPORAN BARANG KELUAR -->
+
+            <!-- LAPORAN BARANG KELUAR -->
             <table class="table table-bordered table-hover align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
-                        <th style="width: 45px;">No</th>
-                        <th style="width: 135px;">No. Transaksi</th>
-                        <th style="width: 105px;">Tanggal</th>
+                        <th style="width:45px;">No</th>
+                        <th style="width:135px;">No. Transaksi</th>
+                        <th style="width:105px;">Tanggal</th>
                         <th>Kode & Nama Barang</th>
                         <th>Tujuan / Penerima</th>
-                        <th class="text-end" style="width: 125px;">Jumlah Keluar</th>
+                        <th class="text-end" style="width:135px;">Jumlah Keluar</th>
                         <th>Petugas</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($hasil)): ?>
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">Tidak ada transaksi barang keluar pada periode ini.</td>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                Tidak ada transaksi barang keluar pada periode ini.
+                            </td>
                         </tr>
                     <?php else: ?>
-                        <?php $no = 1; $total_keluar = 0; foreach ($hasil as $r): $total_keluar += (int)$r['jumlah']; ?>
+                        <?php $no = 1; foreach ($hasil as $r): ?>
                             <tr>
                                 <td><?= $no++; ?></td>
                                 <td class="fw-bold"><?= htmlspecialchars($r['kode_transaksi']); ?></td>
                                 <td><?= date('d/m/Y', strtotime($r['tanggal_keluar'])); ?></td>
-                                <td>[<?= htmlspecialchars($r['kode_barang']); ?>] <?= htmlspecialchars($r['nama_barang']); ?></td>
+                                <td>
+                                    [<?= htmlspecialchars($r['kode_barang']); ?>]
+                                    <?= htmlspecialchars($r['nama_barang']); ?>
+                                </td>
                                 <td><?= htmlspecialchars($r['tujuan']); ?></td>
-                                <td class="text-end fw-semibold text-danger">-<?= number_format($r['jumlah']) . ' ' . htmlspecialchars($r['satuan']); ?></td>
+                                <td class="text-end fw-semibold text-danger">
+                                    -<?= number_format($r['jumlah']) . ' ' . htmlspecialchars($r['satuan']); ?>
+                                </td>
                                 <td><?= htmlspecialchars($r['nama_lengkap'] ?? '-'); ?></td>
                             </tr>
                         <?php endforeach; ?>
-                        <tr class="table-light fw-bold">
-                            <td colspan="5" class="text-end">Total Barang Keluar Periode Ini:</td>
-                            <td class="text-end text-danger"><?= number_format($total_keluar); ?> Unit</td>
-                            <td></td>
-                        </tr>
                     <?php endif; ?>
                 </tbody>
             </table>
+
         <?php endif; ?>
     </div>
+
+    <!-- RINGKASAN TOTAL PER SATUAN -->
+    <?php if (!empty($hasil) && !empty($rekap_satuan)): ?>
+        <div class="mt-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-calculator me-1"></i>
+                    <?= $judul_rekap; ?>
+                </h6>
+                <small class="text-muted">
+                    <?= count($rekap_satuan); ?> Jenis Satuan
+                </small>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:60px;">No</th>
+                            <th>Satuan</th>
+                            <th class="text-end">Total Jumlah</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php $no_rekap = 1; foreach ($rekap_satuan as $rk): ?>
+                            <tr>
+                                <td><?= $no_rekap++; ?></td>
+                                <td class="fw-semibold">
+                                    <?= htmlspecialchars($rk['satuan']); ?>
+                                </td>
+                                <td class="text-end fw-bold <?= $warna_rekap; ?>">
+                                    <?= $simbol_rekap . number_format($rk['jumlah']); ?>
+                                    <?= htmlspecialchars($rk['satuan']); ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>

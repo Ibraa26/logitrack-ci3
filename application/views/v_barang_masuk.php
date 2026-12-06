@@ -1,7 +1,30 @@
+<?php
+    $kode_trx_masuk = $kode_otomatis
+        ?? ($kode_transaksi
+        ?? ('TRX-IN-' . date('YmdHis')));
+
+    $list_barang = $barang
+        ?? ($data_barang
+        ?? []);
+
+    $list_supplier = $supplier
+        ?? ($data_supplier
+        ?? []);
+
+    $list_riwayat = $riwayat
+        ?? ($barang_masuk
+        ?? ($transaksi
+        ?? ($data_masuk
+        ?? ($log_masuk
+        ?? []))));
+?>
+
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h4 class="fw-bold mb-0">Transaksi Barang Masuk</h4>
-        <small class="text-secondary">Pencatatan penerimaan barang dari supplier dan penambahan stok gudang</small>
+        <small class="text-secondary">Pencatatan penerimaan barang dari supplier, scan QR SKU, dan penambahan stok gudang</small>
     </div>
     <button type="button" class="btn btn-sm btn-red px-3" data-bs-toggle="modal" data-bs-target="#modalBarangMasuk">
         <i class="bi bi-box-arrow-in-down me-1"></i> Catat Barang Masuk
@@ -22,72 +45,73 @@
     </div>
 <?php endif; ?>
 
-<!-- Bar Pencarian Cepat -->
+<!-- Bar Pencarian -->
 <div class="lt-card p-3 mb-3">
-    <div class="row g-2">
+    <div class="row">
         <div class="col-md-5">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white text-danger"><i class="bi bi-search"></i></span>
-                <input type="text" id="searchMasuk" class="form-control" placeholder="Cari nomor transaksi, barang, supplier, atau keterangan...">
+                <input type="text" id="searchMasuk" class="form-control" placeholder="Cari no. transaksi, barang, supplier, atau keterangan...">
             </div>
         </div>
     </div>
 </div>
 
-<!-- Tabel Riwayat Barang Masuk -->
+<!-- Tabel Barang Masuk -->
 <div class="lt-card">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 small">
+        <table class="table table-hover align-middle mb-0 small" id="tabelMasuk">
             <thead class="table-light">
                 <tr>
                     <th style="width: 50px;">No</th>
-                    <th style="width: 135px;">No. Transaksi</th>
-                    <th style="width: 110px;">Tanggal</th>
+                    <th style="width: 145px;">No. Transaksi</th>
+                    <th style="width: 105px;">Tanggal</th>
                     <th>Barang</th>
                     <th>Supplier</th>
-                    <th class="text-end" style="width: 120px;">Jumlah Masuk</th>
-                    <th>Petugas</th>
+                    <th class="text-end" style="width: 125px;">Jumlah Masuk</th>
+                    <th style="width: 130px;">Petugas</th>
                     <th>Keterangan</th>
-                    <?php if ($can_delete): ?>
-                        <th class="text-end" style="width: 75px;">Aksi</th>
-                    <?php endif; ?>
+                    <th class="text-end" style="width: 80px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($transaksi)): ?>
+                <?php if (empty($list_riwayat)): ?>
                     <tr>
-                        <td colspan="<?= $can_delete ? 9 : 8; ?>" class="text-center text-muted py-4">
-                            Belum ada riwayat transaksi barang masuk.
-                        </td>
+                        <td colspan="9" class="text-center text-muted py-4">Belum ada transaksi barang masuk.</td>
                     </tr>
                 <?php else: ?>
-                    <?php $no = 1; foreach ($transaksi as $t): ?>
+                    <?php $no = 1; foreach ($list_riwayat as $row): ?>
+                        <?php
+                            $id_masuk = (int)($row['id_masuk'] ?? $row['id'] ?? 0);
+                            $tgl_raw  = $row['tanggal_masuk'] ?? ($row['tanggal'] ?? date('Y-m-d'));
+                            $satuan_t = htmlspecialchars($row['satuan'] ?? 'Unit');
+                        ?>
                         <tr class="baris-masuk">
                             <td><?= $no++; ?></td>
-                            <td class="fw-bold text-danger"><?= htmlspecialchars($t['kode_transaksi'] ?? ''); ?></td>
-                            <td><?= date('d/m/Y', strtotime($t['tanggal_masuk'])); ?></td>
+                            <td class="fw-bold"><?= htmlspecialchars($row['kode_transaksi'] ?? '-'); ?></td>
+                            <td><?= date('d/m/Y', strtotime($tgl_raw)); ?></td>
                             <td>
-                                <div class="fw-semibold"><?= htmlspecialchars($t['nama_barang'] ?? '-'); ?></div>
-                                <small class="text-muted"><?= htmlspecialchars($t['kode_barang'] ?? ''); ?></small>
+                                <div class="fw-semibold"><?= htmlspecialchars($row['nama_barang'] ?? '-'); ?></div>
+                                <div class="text-muted" style="font-size: 0.75rem;"><?= htmlspecialchars($row['kode_barang'] ?? '-'); ?></div>
                             </td>
-                            <td class="text-secondary"><?= htmlspecialchars($t['nama_supplier'] ?? '-'); ?></td>
+                            <td><?= htmlspecialchars($row['nama_supplier'] ?? '-'); ?></td>
                             <td class="text-end">
-                                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                    +<?= number_format($t['jumlah']) . ' ' . htmlspecialchars($t['satuan'] ?? ''); ?>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle fw-semibold">
+                                    +<?= number_format((int)($row['jumlah'] ?? 0)) . ' ' . $satuan_t; ?>
                                 </span>
                             </td>
-                            <td><?= htmlspecialchars($t['nama_lengkap'] ?? '-'); ?></td>
-                            <td class="text-secondary"><?= htmlspecialchars($t['keterangan'] ?: '-'); ?></td>
-                            <?php if ($can_delete): ?>
-                                <td class="text-end">
-                                    <a href="<?= base_url('barang_masuk/hapus/' . $t['id_masuk']); ?>"
+                            <td><?= htmlspecialchars($row['nama_lengkap'] ?? ($row['nama_petugas'] ?? '-')); ?></td>
+                            <td class="text-secondary"><?= htmlspecialchars($row['keterangan'] ?? '-'); ?></td>
+                            <td class="text-end">
+                                <?php if ($id_masuk > 0 && in_array($this->session->userdata('role'), ['admin', 'manager'])): ?>
+                                    <a href="<?= base_url('barang_masuk/hapus/' . $id_masuk); ?>"
                                        class="btn btn-sm btn-outline-danger"
-                                       title="Batalkan Transaksi"
-                                       onclick="return confirm('Batalkan transaksi <?= htmlspecialchars($t['kode_transaksi'] ?? ''); ?>? Stok barang akan dikurangi kembali.')">
+                                       title="Hapus Transaksi"
+                                       onclick="return confirm('Hapus transaksi <?= htmlspecialchars($row['kode_transaksi'] ?? ''); ?>?')">
                                         <i class="bi bi-trash"></i>
                                     </a>
-                                </td>
-                            <?php endif; ?>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -98,8 +122,8 @@
 
 <!-- Modal Catat Barang Masuk -->
 <div class="modal fade" id="modalBarangMasuk" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <form action="<?= base_url('barang_masuk/tambah'); ?>" method="POST" class="modal-content">
+    <div class="modal-dialog modal-dialog-centered">
+        <form action="<?= base_url('barang_masuk/simpan'); ?>" method="POST" class="modal-content">
             <div class="modal-header bg-danger text-white py-2">
                 <h6 class="modal-title fw-bold"><i class="bi bi-box-arrow-in-down me-1"></i> Catat Barang Masuk</h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -107,46 +131,65 @@
             <div class="modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Nomor Transaksi</label>
-                        <input type="text" name="kode_transaksi" class="form-control fw-bold text-uppercase" value="<?= $kode_transaksi; ?>" required>
+                        <label class="form-label small fw-semibold">No. Transaksi</label>
+                        <input type="text" name="kode_transaksi" class="form-control form-control-sm fw-bold bg-light" value="<?= htmlspecialchars($kode_trx_masuk); ?>" readonly>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Tanggal Masuk</label>
-                        <input type="date" name="tanggal_masuk" class="form-control" value="<?= date('Y-m-d'); ?>" required>
+                        <input type="date" name="tanggal_masuk" class="form-control form-control-sm" value="<?= date('Y-m-d'); ?>" required>
                     </div>
-                    <div class="col-md-12">
+
+                    <!-- Scan QR / Input Kode SKU -->
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Scan QR / Input Kode SKU Cepat</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-light"><i class="bi bi-qr-code-scan text-danger"></i></span>
+                            <input type="text" id="skuScanMasuk" class="form-control text-uppercase" placeholder="Scan / ketik BRG-0001 lalu tekan Enter">
+                            <button type="button" class="btn btn-dark" id="btnCariSkuMasuk">Pilih</button>
+                            <button type="button" class="btn btn-outline-danger" id="btnToggleCamMasuk">
+                                <i class="bi bi-camera-video me-1"></i> Kamera
+                            </button>
+                        </div>
+                        <div id="statusScanMasuk" class="form-text text-secondary" style="font-size: 0.74rem;"></div>
+                        <div id="qrReaderMasuk" class="mt-2 rounded overflow-hidden border" style="display: none;"></div>
+                    </div>
+
+                    <div class="col-12">
                         <label class="form-label small fw-semibold">Pilih Barang</label>
-                        <select name="id_barang" id="selectBarangMasuk" class="form-select" required>
-                            <option value="">-- Pilih Barang yang Masuk --</option>
-                            <?php foreach ($barang as $b): ?>
-                                <option value="<?= $b['id_barang']; ?>" data-supplier="<?= $b['id_supplier'] ?? ''; ?>">
-                                    [<?= htmlspecialchars($b['kode_barang']); ?>] <?= htmlspecialchars($b['nama_barang']); ?> — (Stok saat ini: <?= $b['stok'] . ' ' . htmlspecialchars($b['satuan']); ?>)
+                        <select name="id_barang" id="selectBarangMasuk" class="form-select form-select-sm" required>
+                            <option value="">-- Pilih Barang --</option>
+                            <?php foreach ($list_barang as $b): ?>
+                                <option value="<?= (int)$b['id_barang']; ?>"
+                                        data-kode="<?= htmlspecialchars(strtoupper($b['kode_barang'])); ?>"
+                                        data-supplier="<?= htmlspecialchars($b['id_supplier'] ?? ''); ?>">
+                                    [<?= htmlspecialchars($b['kode_barang']); ?>] <?= htmlspecialchars($b['nama_barang']); ?> (Stok: <?= (int)$b['stok']; ?> <?= htmlspecialchars($b['satuan']); ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-8">
-                        <label class="form-label small fw-semibold">Supplier Pengirim</label>
-                        <select name="id_supplier" id="selectSupplierMasuk" class="form-select">
-                            <option value="">-- Pilih Supplier (Opsional) --</option>
-                            <?php foreach ($supplier as $s): ?>
-                                <option value="<?= $s['id_supplier']; ?>"><?= htmlspecialchars($s['nama_supplier']); ?></option>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Supplier</label>
+                        <select name="id_supplier" id="selectSupplierMasuk" class="form-select form-select-sm">
+                            <option value="">-- Pilih Supplier --</option>
+                            <?php foreach ($list_supplier as $s): ?>
+                                <option value="<?= (int)$s['id_supplier']; ?>"><?= htmlspecialchars($s['nama_supplier']); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label class="form-label small fw-semibold">Jumlah Masuk</label>
-                        <input type="number" name="jumlah" class="form-control fw-bold" min="1" placeholder="0" required>
+                        <input type="number" name="jumlah" id="jumlahMasuk" class="form-control form-control-sm" min="1" placeholder="0" required>
                     </div>
-                    <div class="col-md-12">
-                        <label class="form-label small fw-semibold">Keterangan / No. Surat Jalan</label>
-                        <textarea name="keterangan" class="form-control" rows="2" placeholder="Contoh: Restock bulanan / No. SJ-2026-014"></textarea>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Keterangan</label>
+                        <input type="text" name="keterangan" class="form-control form-control-sm" placeholder="Opsional">
                     </div>
                 </div>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-sm btn-red">Simpan & Tambah Stok</button>
+                <button type="submit" class="btn btn-sm btn-red">Simpan Transaksi</button>
             </div>
         </form>
     </div>
@@ -154,10 +197,8 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Pencarian tabel
         const searchInput = document.getElementById('searchMasuk');
         const rows        = document.querySelectorAll('.baris-masuk');
-
         if (searchInput) {
             searchInput.addEventListener('input', function () {
                 const keyword = this.value.toLowerCase().trim();
@@ -167,18 +208,115 @@
             });
         }
 
-        // Otomatis pilih supplier utama saat barang dipilih
-        const selectBarang   = document.getElementById('selectBarangMasuk');
-        const selectSupplier = document.getElementById('selectSupplierMasuk');
+        const skuInput        = document.getElementById('skuScanMasuk');
+        const btnCariSku      = document.getElementById('btnCariSkuMasuk');
+        const btnToggleCam    = document.getElementById('btnToggleCamMasuk');
+        const readerContainer = document.getElementById('qrReaderMasuk');
+        const statusScan      = document.getElementById('statusScanMasuk');
+        const selectBarang    = document.getElementById('selectBarangMasuk');
+        const selectSupplier  = document.getElementById('selectSupplierMasuk');
+        const jumlahInput     = document.getElementById('jumlahMasuk');
+        const modalEl         = document.getElementById('modalBarangMasuk');
 
-        if (selectBarang && selectSupplier) {
-            selectBarang.addEventListener('change', function () {
-                const selectedOption = this.options[this.selectedIndex];
-                const defaultSup     = selectedOption.getAttribute('data-supplier');
-                if (defaultSup) {
-                    selectSupplier.value = defaultSup;
+        let html5QrCode = null;
+        let camAktif    = false;
+
+        function ekstrakKodeSku(rawText) {
+            if (!rawText) return '';
+            const trimmed = rawText.trim();
+            try {
+                const url = new URL(trimmed);
+                const cariParam = url.searchParams.get('cari');
+                if (cariParam) return cariParam.trim().toUpperCase();
+            } catch (e) {}
+            return trimmed.toUpperCase();
+        }
+
+        function pilihBarangByKode(rawCode) {
+            const kode = ekstrakKodeSku(rawCode);
+            if (!kode) return false;
+
+            for (let i = 0; i < selectBarang.options.length; i++) {
+                const opt = selectBarang.options[i];
+                const optKode = (opt.getAttribute('data-kode') || '').toUpperCase();
+                if (optKode === kode) {
+                    selectBarang.selectedIndex = i;
+                    const supId = opt.getAttribute('data-supplier');
+                    if (supId && selectSupplier) {
+                        selectSupplier.value = supId;
+                    }
+                    statusScan.className = 'form-text text-success fw-semibold';
+                    statusScan.textContent = 'Barang terdeteksi: ' + opt.text;
+                    if (jumlahInput) jumlahInput.focus();
+                    return true;
+                }
+            }
+
+            statusScan.className = 'form-text text-danger fw-semibold';
+            statusScan.textContent = 'Kode SKU "' + kode + '" tidak ditemukan di katalog barang.';
+            return false;
+        }
+
+        async function stopKamera() {
+            if (html5QrCode && camAktif) {
+                try {
+                    await html5QrCode.stop();
+                    html5QrCode.clear();
+                } catch (e) {}
+            }
+            camAktif = false;
+            readerContainer.style.display = 'none';
+            if (btnToggleCam) {
+                btnToggleCam.innerHTML = '<i class="bi bi-camera-video me-1"></i> Kamera';
+            }
+        }
+
+        async function toggleKamera() {
+            if (camAktif) {
+                await stopKamera();
+                return;
+            }
+            if (typeof Html5Qrcode === 'undefined') {
+                statusScan.className = 'form-text text-danger';
+                statusScan.textContent = 'Library scanner kamera tidak dapat dimuat.';
+                return;
+            }
+            readerContainer.style.display = 'block';
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode('qrReaderMasuk');
+            }
+            try {
+                await html5QrCode.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: { width: 200, height: 200 } },
+                    async (decodedText) => {
+                        skuInput.value = ekstrakKodeSku(decodedText);
+                        pilihBarangByKode(decodedText);
+                        await stopKamera();
+                    },
+                    () => {}
+                );
+                camAktif = true;
+                btnToggleCam.innerHTML = '<i class="bi bi-stop-circle me-1"></i> Stop';
+                statusScan.className = 'form-text text-secondary';
+                statusScan.textContent = 'Arahkan kamera ke label QR SKU barang...';
+            } catch (err) {
+                readerContainer.style.display = 'none';
+                statusScan.className = 'form-text text-danger';
+                statusScan.textContent = 'Kamera tidak tersedia atau izin kamera ditolak.';
+            }
+        }
+
+        if (skuInput) {
+            skuInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    pilihBarangByKode(this.value);
                 }
             });
         }
+        if (btnCariSku)   btnCariSku.addEventListener('click', () => pilihBarangByKode(skuInput.value));
+        if (btnToggleCam) btnToggleCam.addEventListener('click', toggleKamera);
+        if (modalEl)      modalEl.addEventListener('hidden.bs.modal', stopKamera);
     });
 </script>

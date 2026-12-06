@@ -32,6 +32,52 @@ class Barang extends CI_Controller {
         $this->load->view('templates/footer');
     }
 
+    public function label($id)
+    {
+        $id = (int)$id;
+        $semua_barang = $this->M_barang->get_all();
+        $terpilih = null;
+
+        foreach ($semua_barang as $item) {
+            if ((int)$item['id_barang'] === $id) {
+                $terpilih = $item;
+                break;
+            }
+        }
+
+        if (!$terpilih) {
+            $this->session->set_flashdata('error', 'Data barang tidak ditemukan.');
+            redirect('barang');
+        }
+
+        $data = [
+            'title' => 'Cetak Label — ' . $terpilih['kode_barang'],
+            'items' => [$terpilih]
+        ];
+
+        $this->load->view('v_cetak_label', $data);
+    }
+
+    public function label_semua()
+    {
+        $semua_barang = $this->M_barang->get_all();
+        if (empty($semua_barang)) {
+            $this->session->set_flashdata('error', 'Belum ada barang untuk dicetak labelnya.');
+            redirect('barang');
+        }
+
+        usort($semua_barang, function ($a, $b) {
+            return strnatcasecmp($a['kode_barang'], $b['kode_barang']);
+        });
+
+        $data = [
+            'title' => 'Cetak Semua Label Barang',
+            'items' => $semua_barang
+        ];
+
+        $this->load->view('v_cetak_label', $data);
+    }
+
     public function tambah()
     {
         if (!in_array($this->session->userdata('role'), ['admin', 'manager'])) {
@@ -65,8 +111,15 @@ class Barang extends CI_Controller {
             'lokasi_rak'   => strtoupper(trim($this->input->post('lokasi_rak', TRUE)))
         ];
 
-        $this->M_barang->insert($data);
-        $this->session->set_flashdata('success', 'Barang baru berhasil ditambahkan.');
+        $petugas_id = (int)$this->session->userdata('id_user');
+        if ($this->M_barang->insert($data, $petugas_id)) {
+            $msg = ((int)$data['stok'] > 0)
+                ? 'Barang baru berhasil ditambahkan dan stok awal tercatat di riwayat Barang Masuk.'
+                : 'Barang baru berhasil ditambahkan.';
+            $this->session->set_flashdata('success', $msg);
+        } else {
+            $this->session->set_flashdata('error', 'Gagal menambahkan barang baru.');
+        }
         redirect('barang');
     }
 
